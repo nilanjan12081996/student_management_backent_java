@@ -69,7 +69,7 @@ public class TeacherController {
         }
     }
 
-    @PostMapping({"/add", "/create"})
+    @PostMapping({"/add", "/create", "/save"})
     @PreAuthorize("hasRole('SUPERADMIN')")
     public ResponseEntity<?> addTeacherBySuperAdmin(
             @Valid @RequestBody TeacherRegisterRequestDto registerDto,

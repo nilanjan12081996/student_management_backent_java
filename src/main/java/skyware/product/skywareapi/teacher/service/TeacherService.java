@@ -126,8 +126,13 @@ public class TeacherService {
         // Enforce created_by_superadmin = 1
         dto.setCreatedBySuperadmin(1);
 
+        String name = dto.getName().trim();
+        String email = dto.getEmail().trim();
+        String phone = dto.getPhone().trim();
+        int statusVal = (dto.getStatus() != null) ? dto.getStatus() : 1;
+
         // Check if email already exists
-        Optional<TeacherEntity> existingEmailOpt = teacherRepository.findByEmail(dto.getEmail());
+        Optional<TeacherEntity> existingEmailOpt = teacherRepository.findByEmail(email);
         if (existingEmailOpt.isPresent()) {
             TeacherEntity existing = existingEmailOpt.get();
             if (existing.getVerifyotp() != null && existing.getVerifyotp() == 1) {
@@ -135,18 +140,18 @@ public class TeacherService {
             }
 
             // If phone belongs to another teacher
-            Optional<TeacherEntity> existingPhoneOpt = teacherRepository.findByPhone(dto.getPhone());
+            Optional<TeacherEntity> existingPhoneOpt = teacherRepository.findByPhone(phone);
             if (existingPhoneOpt.isPresent() && !existingPhoneOpt.get().getId().equals(existing.getId())) {
                 throw new ValidationError("Phone number is already registered with another teacher");
             }
 
             // Unverified teacher re-registering: activate directly for SuperAdmin
             int otp = 100000 + random.nextInt(900000);
-            existing.setName(dto.getName());
-            existing.setPhone(dto.getPhone());
+            existing.setName(name);
+            existing.setPhone(phone);
             existing.setOtp(otp);
             existing.setVerifyotp(1);
-            existing.setStatus(1);
+            existing.setStatus(statusVal);
             existing.setCreatedBySuperadmin(1);
             TeacherEntity saved = teacherRepository.save(existing);
 
@@ -155,7 +160,7 @@ public class TeacherService {
         }
 
         // Check if phone number already exists
-        if (teacherRepository.findByPhone(dto.getPhone()).isPresent()) {
+        if (teacherRepository.findByPhone(phone).isPresent()) {
             throw new ValidationError("Phone number is already registered with another teacher");
         }
 
@@ -163,12 +168,12 @@ public class TeacherService {
         int otp = 100000 + random.nextInt(900000);
 
         TeacherEntity newTeacher = TeacherEntity.builder()
-                .name(dto.getName())
-                .email(dto.getEmail())
-                .phone(dto.getPhone())
+                .name(name)
+                .email(email)
+                .phone(phone)
                 .otp(otp)
                 .verifyotp(1)
-                .status(1)
+                .status(statusVal)
                 .createdBySuperadmin(1)
                 .build();
 

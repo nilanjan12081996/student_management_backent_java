@@ -60,6 +60,25 @@ public class SecurityConfig {
                                 "/skyware/api/company/delete/**",
                                 "/skyware/api/company/details/**",
                                 "/skyware/api/company/get/**",
+                                "/skyware/api/student/list",
+                                "/skyware/api/student/all",
+                                "/skyware/api/student",
+                                "/skyware/api/student/add",
+                                "/skyware/api/student/create",
+                                "/skyware/api/student/save",
+                                "/skyware/api/student/create-or-update",
+                                "/skyware/api/student/add-or-update",
+                                "/skyware/api/student/update",
+                                "/skyware/api/student/update/**",
+                                "/skyware/api/student/*/update",
+                                "/skyware/api/student/edit/**",
+                                "/skyware/api/student/delete",
+                                "/skyware/api/student/delete/**",
+                                "/skyware/api/student/*/delete",
+                                "/skyware/api/student/details",
+                                "/skyware/api/student/details/**",
+                                "/skyware/api/student/get",
+                                "/skyware/api/student/get/**",
                                 "/skyware/api/company/pending-approval",
                                 "/skyware/api/company/unapproved",
                                 "/skyware/api/company/admin-approve-pending",
@@ -79,6 +98,7 @@ public class SecurityConfig {
                                 "/skyware/api/teacher",
                                 "/skyware/api/teacher/add",
                                 "/skyware/api/teacher/create",
+                                "/skyware/api/teacher/save",
                                 "/skyware/api/teacher/update",
                                 "/skyware/api/teacher/update/**",
                                 "/skyware/api/teacher/delete",
@@ -111,7 +131,8 @@ public class SecurityConfig {
                                 "/api/auth/**",
                                 "/skyware/api/superadmin/**",
                                 "/skyware/api/company/**",
-                                "/skyware/api/teacher/**"// Basic auth endpoints (login, register)
+                                "/skyware/api/teacher/**",
+                                "/skyware/api/student/**"// Basic auth endpoints (login, register)
                         ).permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/superadmin/**").hasRole("SUPERADMIN")

@@ -98,6 +98,12 @@
     },
     {
       "include": {
+        "file": "migrations/student/01_students.json",
+        "relativeToChangelogFile": true
+      }
+    },
+    {
+      "include": {
         "file": "seeder/01_superadmin_seeder.json",
         "relativeToChangelogFile": true
       }
