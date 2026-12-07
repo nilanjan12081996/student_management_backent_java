@@ -244,6 +244,20 @@ public class StudentService {
                 .collect(Collectors.toList());
     }
 
+    public List<StudentResponseDto> getStudentsByIsActive(Integer isActive) {
+        if (isActive == null) {
+            return getAllStudents();
+        }
+        return studentRepository.findByIsActive(isActive, Sort.by(Sort.Direction.DESC, "id"))
+                .stream()
+                .map(this::mapToDto)
+                .collect(Collectors.toList());
+    }
+
+    public long getTotalStudentsCount() {
+        return studentRepository.count();
+    }
+
     @Transactional
     public StudentResponseDto updateStudent(Long id, StudentUpdateRequestDto dto) {
         if (dto == null) {
@@ -343,6 +357,10 @@ public class StudentService {
     }
 
     private StudentResponseDto mapToDto(StudentEntity entity) {
+        String addedByValue = (entity.getAddedBySuperadmin() != null && entity.getAddedBySuperadmin() == 1)
+                ? "superadmin"
+                : entity.getFullName();
+
         return StudentResponseDto.builder()
                 .id(entity.getId())
                 .fullName(entity.getFullName())
@@ -357,7 +375,7 @@ public class StudentService {
                 .isActive(entity.getIsActive())
                 .otpVerified(entity.getOtpVerified())
                 .isVerified(entity.getIsVerified())
-                .addedBySuperadmin(entity.getAddedBySuperadmin() != null ? entity.getAddedBySuperadmin() : 0)
+                .addedBySuperadmin(addedByValue)
                 .createdAt(entity.getCreatedAt())
                 .updatedAt(entity.getUpdatedAt())
                 .updatedBy(entity.getUpdatedBy())

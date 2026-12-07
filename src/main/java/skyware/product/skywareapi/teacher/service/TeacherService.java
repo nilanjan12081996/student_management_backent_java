@@ -276,6 +276,20 @@ public class TeacherService {
                 .collect(Collectors.toList());
     }
 
+    public List<TeacherResponseDto> getTeachersByStatus(Integer status) {
+        if (status == null) {
+            return getAllTeachers();
+        }
+        return teacherRepository.findByStatus(status, Sort.by(Sort.Direction.DESC, "id"))
+                .stream()
+                .map(this::mapToDto)
+                .collect(Collectors.toList());
+    }
+
+    public long getTotalTeachersCount() {
+        return teacherRepository.count();
+    }
+
     @Transactional
     public TeacherResponseDto toggleTeacherStatus(Long id) {
         if (id == null) {
@@ -293,6 +307,10 @@ public class TeacherService {
     }
 
     private TeacherResponseDto mapToDto(TeacherEntity teacher) {
+        String createdByValue = (teacher.getCreatedBySuperadmin() != null && teacher.getCreatedBySuperadmin() == 1)
+                ? "superadmin"
+                : teacher.getName();
+
         return TeacherResponseDto.builder()
                 .id(teacher.getId())
                 .name(teacher.getName())
@@ -301,7 +319,7 @@ public class TeacherService {
                 .otp(teacher.getOtp())
                 .verifyotp(teacher.getVerifyotp())
                 .status(teacher.getStatus())
-                .createdBySuperadmin(teacher.getCreatedBySuperadmin() != null ? teacher.getCreatedBySuperadmin() : 0)
+                .createdBySuperadmin(createdByValue)
                 .createdAt(teacher.getCreatedAt())
                 .updatedAt(teacher.getUpdatedAt())
                 .build();

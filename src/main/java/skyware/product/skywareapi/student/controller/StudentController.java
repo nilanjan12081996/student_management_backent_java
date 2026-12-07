@@ -221,22 +221,78 @@ public class StudentController {
 
     @GetMapping({"", "/list", "/all"})
     @PreAuthorize("hasRole('SUPERADMIN')")
-    public ResponseEntity<?> getAllStudents() {
-        Map<String, Object> response = new HashMap<>();
+    public ResponseEntity<?> getAllStudents(
+            @RequestParam(value = "is_active", required = false) Integer isActiveSnake,
+            @RequestParam(value = "isActive", required = false) Integer isActiveCamel) {
+        Integer targetIsActive = isActiveSnake != null ? isActiveSnake : isActiveCamel;
         try {
-            List<StudentResponseDto> students = studentService.getAllStudents();
+            List<StudentResponseDto> students = (targetIsActive != null)
+                    ? studentService.getStudentsByIsActive(targetIsActive)
+                    : studentService.getAllStudents();
+            String message = (targetIsActive != null)
+                    ? "Students with is_active = " + targetIsActive + " fetched successfully"
+                    : "Student list fetched successfully";
+            return buildStudentListResponse(students, message);
+        } catch (Exception e) {
+            return buildStudentListError(e, "An unexpected error occurred while fetching students");
+        }
+    }
+
+    @GetMapping({"/active", "/active-list"})
+    @PreAuthorize("hasRole('SUPERADMIN')")
+    public ResponseEntity<?> getActiveStudents() {
+        try {
+            List<StudentResponseDto> students = studentService.getStudentsByIsActive(1);
+            return buildStudentListResponse(students, "Active student list (is_active = 1) fetched successfully");
+        } catch (Exception e) {
+            return buildStudentListError(e, "An unexpected error occurred while fetching active students");
+        }
+    }
+
+    @GetMapping({"/inactive", "/inactive-list"})
+    @PreAuthorize("hasRole('SUPERADMIN')")
+    public ResponseEntity<?> getInactiveStudents() {
+        try {
+            List<StudentResponseDto> students = studentService.getStudentsByIsActive(0);
+            return buildStudentListResponse(students, "Inactive student list (is_active = 0) fetched successfully");
+        } catch (Exception e) {
+            return buildStudentListError(e, "An unexpected error occurred while fetching inactive students");
+        }
+    }
+
+    @GetMapping({"/count", "/total"})
+    @PreAuthorize("hasRole('SUPERADMIN')")
+    public ResponseEntity<?> getTotalStudentsCount() {
+        try {
+            long totalStudents = studentService.getTotalStudentsCount();
+            Map<String, Object> response = new HashMap<>();
             response.put("statusCode", 200);
             response.put("status", true);
-            response.put("message", "Student list fetched successfully");
-            response.put("totalStudents", students.size());
-            response.put("data", students);
+            response.put("message", "Total students count fetched successfully");
+            response.put("totalStudents", totalStudents);
+            response.put("data", Map.of("totalStudents", totalStudents));
             return ResponseEntity.ok(response);
         } catch (Exception e) {
-            response.put("statusCode", 400);
-            response.put("status", false);
-            response.put("message", e.getMessage() != null ? e.getMessage() : "An unexpected error occurred while fetching students");
-            return ResponseEntity.status(400).body(response);
+            return buildStudentListError(e, "An unexpected error occurred while fetching total students count");
         }
+    }
+
+    private ResponseEntity<?> buildStudentListResponse(List<StudentResponseDto> students, String message) {
+        Map<String, Object> response = new HashMap<>();
+        response.put("statusCode", 200);
+        response.put("status", true);
+        response.put("message", message);
+        response.put("totalStudents", students.size());
+        response.put("data", students);
+        return ResponseEntity.ok(response);
+    }
+
+    private ResponseEntity<?> buildStudentListError(Exception e, String fallbackMessage) {
+        Map<String, Object> response = new HashMap<>();
+        response.put("statusCode", 400);
+        response.put("status", false);
+        response.put("message", e.getMessage() != null ? e.getMessage() : fallbackMessage);
+        return ResponseEntity.status(400).body(response);
     }
 
     @GetMapping({"/details/{id}", "/get/{id}", "/{id}"})

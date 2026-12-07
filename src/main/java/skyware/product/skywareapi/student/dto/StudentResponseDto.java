@@ -25,7 +25,7 @@ public class StudentResponseDto {
     private Integer isActive;
     private Integer otpVerified;
     private Integer isVerified;
-    private Integer addedBySuperadmin;
+    private String addedBySuperadmin;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     private LocalDateTime updatedBy;

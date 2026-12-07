@@ -208,6 +208,20 @@ public class CompanyService {
                 .collect(Collectors.toList());
     }
 
+    public List<CompanyResponseDto> getCompaniesByStatus(Integer status) {
+        if (status == null) {
+            return getAllCompanies();
+        }
+        return companyRepository.findByStatus(status, Sort.by(Sort.Direction.DESC, "id"))
+                .stream()
+                .map(this::mapToDto)
+                .collect(Collectors.toList());
+    }
+
+    public long getTotalCompaniesCount() {
+        return companyRepository.count();
+    }
+
     @Transactional
     public CompanyResponseDto approveCompany(Long id) {
         if (id == null) {
@@ -398,6 +412,10 @@ public class CompanyService {
     }
 
     private CompanyResponseDto mapToDto(CompanyEntity entity) {
+        String createdByValue = (entity.getCreatedBySuperadmin() != null && entity.getCreatedBySuperadmin() == 1)
+                ? "superadmin"
+                : entity.getName();
+
         return CompanyResponseDto.builder()
                 .id(entity.getId())
                 .name(entity.getName())
@@ -408,7 +426,7 @@ public class CompanyService {
                 .verifyotp(entity.getVerifyotp())
                 .status(entity.getStatus())
                 .adminApprove(entity.getAdminApprove())
-                .createdBySuperadmin(entity.getCreatedBySuperadmin() != null ? entity.getCreatedBySuperadmin() : 0)
+                .createdBySuperadmin(createdByValue)
                 .createdAt(entity.getCreatedAt())
                 .updatedAt(entity.getUpdatedAt())
                 .build();
