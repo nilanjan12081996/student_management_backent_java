@@ -7,6 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -19,6 +20,7 @@ import skyware.product.skywareapi.student.service.StudentService;
 import skyware.product.skywareapi.superadmin.dto.LoginPayloadDto;
 import skyware.product.skywareapi.superadmin.dto.SuperAdminCreateDto;
 import skyware.product.skywareapi.superadmin.dto.SuperAdminResponseDto;
+import skyware.product.skywareapi.superadmin.service.RegistrationAnalyticsService;
 import skyware.product.skywareapi.superadmin.service.SuperAdminService;
 import skyware.product.skywareapi.teacher.service.TeacherService;
 
@@ -33,6 +35,7 @@ public class SuperadminController {
     private final CompanyService companyService;
     private final TeacherService teacherService;
     private final StudentService studentService;
+    private final RegistrationAnalyticsService registrationAnalyticsService;
 
     @PostMapping("/login")
     public ResponseEntity<?> register(@Valid @RequestBody LoginPayloadDto loginPayloadDto, BindingResult bindingResult){
@@ -218,6 +221,40 @@ public class SuperadminController {
             response.put("statusCode", 400);
             response.put("status", false);
             response.put("message", e.getMessage() != null ? e.getMessage() : "An unexpected error occurred while fetching total counts");
+            return ResponseEntity.status(400).body(response);
+        }
+    }
+
+    @GetMapping({"/registration-graph", "/registration-graph/{periodPath}"})
+    @PreAuthorize("hasRole('SUPERADMIN')")
+    public ResponseEntity<?> getRegistrationGraph(
+            @PathVariable(value = "periodPath", required = false) String periodPath,
+            @RequestParam(value = "type", required = false) String type,
+            @RequestParam(value = "period", required = false) String periodParam,
+            @RequestParam(value = "year", required = false) Integer year) {
+        Map<String, Object> response = new HashMap<>();
+        String targetPeriod = periodPath != null ? periodPath : (type != null ? type : periodParam);
+        try {
+            Map<String, Object> graphResult = registrationAnalyticsService.getRegistrationGraph(targetPeriod, year);
+            response.put("statusCode", 200);
+            response.put("status", true);
+            response.put("message", "Registration graph data fetched successfully");
+
+            if (targetPeriod == null || targetPeriod.trim().isEmpty() || "all".equalsIgnoreCase(targetPeriod.trim())) {
+                response.put("data", graphResult);
+            } else {
+                response.putAll(graphResult);
+            }
+            return ResponseEntity.ok(response);
+        } catch (ValidationError e) {
+            response.put("statusCode", 422);
+            response.put("status", false);
+            response.put("message", e.getMessage());
+            return ResponseEntity.status(422).body(response);
+        } catch (Exception e) {
+            response.put("statusCode", 400);
+            response.put("status", false);
+            response.put("message", e.getMessage() != null ? e.getMessage() : "An unexpected error occurred while fetching registration graph");
             return ResponseEntity.status(400).body(response);
         }
     }

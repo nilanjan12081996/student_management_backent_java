@@ -140,7 +140,9 @@ public class SecurityConfig {
                                 "/skyware/api/specialisation/**",
                                 "/skyware/api/superadmin/counts",
                                 "/skyware/api/superadmin/dashboard/counts",
-                                "/skyware/api/superadmin/total-counts"
+                                "/skyware/api/superadmin/total-counts",
+                                "/skyware/api/superadmin/registration-graph",
+                                "/skyware/api/superadmin/registration-graph/**"
                         ).hasAnyRole("SUPERADMIN", "ADMIN")
                         .requestMatchers(
                                 "/public/**",

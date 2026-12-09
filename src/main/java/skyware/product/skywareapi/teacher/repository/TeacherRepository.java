@@ -2,9 +2,12 @@ package skyware.product.skywareapi.teacher.repository;
 
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import skyware.product.skywareapi.teacher.entity.TeacherEntity;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -15,4 +18,10 @@ public interface TeacherRepository extends JpaRepository<TeacherEntity, Long> {
     boolean existsByEmail(String email);
     boolean existsByPhone(String phone);
     List<TeacherEntity> findByStatus(Integer status, Sort sort);
+
+    @Query("SELECT t.createdAt FROM TeacherEntity t WHERE t.createdAt IS NOT NULL AND t.createdAt >= :start AND t.createdAt < :end")
+    List<LocalDateTime> findCreatedAtBetween(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
+
+    @Query("SELECT t.createdAt FROM TeacherEntity t WHERE t.createdAt IS NOT NULL")
+    List<LocalDateTime> findAllCreatedAt();
 }
