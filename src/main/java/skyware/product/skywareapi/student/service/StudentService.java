@@ -5,9 +5,13 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import skyware.product.config.AuthLoginHelper;
+import skyware.product.config.JwtUtil;
 import skyware.product.error.ValidationError;
+import skyware.product.skywareapi.student.dto.StudentLoginResponseDto;
 import skyware.product.skywareapi.student.dto.StudentRegisterRequestDto;
 import skyware.product.skywareapi.student.dto.StudentRequestDto;
 import skyware.product.skywareapi.student.dto.StudentResponseDto;
@@ -15,6 +19,7 @@ import skyware.product.skywareapi.student.dto.StudentUpdateRequestDto;
 import skyware.product.skywareapi.student.dto.StudentVerifyOtpRequestDto;
 import skyware.product.skywareapi.student.entity.StudentEntity;
 import skyware.product.skywareapi.student.repository.StudentRepository;
+import skyware.product.skywareapi.superadmin.dto.LoginPayloadDto;
 
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
@@ -29,7 +34,35 @@ public class StudentService {
 
     private final StudentRepository studentRepository;
     private final StudentEmailService studentEmailService;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtUtil jwtUtil;
+    private final AuthLoginHelper authLoginHelper;
     private final SecureRandom random = new SecureRandom();
+
+    /**
+     * Authenticate a student account via email and password.
+     * Requires is_active == 1.
+     */
+    public StudentLoginResponseDto login(LoginPayloadDto loginPayloadDto) {
+        String email = loginPayloadDto.getEmail().trim();
+        StudentEntity student = studentRepository.findByEmail(email)
+                .orElseThrow(() -> new ValidationError("email not found"));
+
+        authLoginHelper.verifyPasswordAndAccountCondition(
+                loginPayloadDto.getPassword(),
+                student.getPassword(),
+                student.getIsActive() != null && student.getIsActive() == 1,
+                "Password is not set for this student",
+                "Student account is not active"
+        );
+
+        String jwtToken = jwtUtil.generateToken(student.getEmail(), "STUDENT", student.getId());
+        return StudentLoginResponseDto.builder()
+                .token(jwtToken)
+                .role("STUDENT")
+                .student(toDto(student))
+                .build();
+    }
 
     /**
      * Self-registration by student.
@@ -37,6 +70,10 @@ public class StudentService {
      */
     @Transactional
     public StudentResponseDto registerStudent(StudentRegisterRequestDto dto) {
+        if (dto.getPassword() == null || dto.getPassword().isBlank()) {
+            throw new ValidationError("Password is required");
+        }
+        String encodedPassword = passwordEncoder.encode(dto.getPassword());
         String email = dto.getEmail().trim();
 
         // Check if email already exists
@@ -58,6 +95,7 @@ public class StudentService {
             // Unverified student re-registering: generate fresh OTP and update details
             int otp = 100000 + random.nextInt(900000);
             existing.setFullName(dto.getFullName() != null ? dto.getFullName().trim() : existing.getFullName());
+            existing.setPassword(encodedPassword);
             existing.setMobile(dto.getMobile() != null ? dto.getMobile().trim() : existing.getMobile());
             existing.setOtp(otp);
             existing.setOtpExpire(LocalDateTime.now().plusMinutes(10));
@@ -86,6 +124,7 @@ public class StudentService {
         StudentEntity student = StudentEntity.builder()
                 .fullName(dto.getFullName() != null ? dto.getFullName().trim() : null)
                 .email(email)
+                .password(encodedPassword)
                 .mobile(dto.getMobile() != null ? dto.getMobile().trim() : null)
                 .otp(otp)
                 .otpExpire(LocalDateTime.now().plusMinutes(10))
@@ -244,6 +283,16 @@ public class StudentService {
                 .collect(Collectors.toList());
     }
 
+    public List<StudentResponseDto> getStudentsByIsActive(Integer isActive) {
+        if (isActive == null) {
+            return getAllStudents();
+        }
+        return studentRepository.findByIsActive(isActive, Sort.by(Sort.Direction.DESC, "id"))
+                .stream()
+                .map(this::mapToDto)
+                .collect(Collectors.toList());
+    }
+
     @Transactional
     public StudentResponseDto updateStudent(Long id, StudentUpdateRequestDto dto) {
         if (dto == null) {
@@ -343,6 +392,14 @@ public class StudentService {
     }
 
     private StudentResponseDto mapToDto(StudentEntity entity) {
+        return toDto(entity);
+    }
+
+    public static StudentResponseDto toDto(StudentEntity entity) {
+        String addedByValue = (entity.getAddedBySuperadmin() != null && entity.getAddedBySuperadmin() == 1)
+                ? "superadmin"
+                : entity.getFullName();
+
         return StudentResponseDto.builder()
                 .id(entity.getId())
                 .fullName(entity.getFullName())
@@ -357,7 +414,7 @@ public class StudentService {
                 .isActive(entity.getIsActive())
                 .otpVerified(entity.getOtpVerified())
                 .isVerified(entity.getIsVerified())
-                .addedBySuperadmin(entity.getAddedBySuperadmin() != null ? entity.getAddedBySuperadmin() : 0)
+                .addedBySuperadmin(addedByValue)
                 .createdAt(entity.getCreatedAt())
                 .updatedAt(entity.getUpdatedAt())
                 .updatedBy(entity.getUpdatedBy())

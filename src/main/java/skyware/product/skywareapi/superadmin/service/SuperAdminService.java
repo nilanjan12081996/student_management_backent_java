@@ -17,9 +17,8 @@ import skyware.product.skywareapi.superadmin.dto.ResetPasswordDto;
 import skyware.product.skywareapi.superadmin.dto.SuperAdminCreateDto;
 import skyware.product.skywareapi.admin.entity.AdminEntity;
 import skyware.product.skywareapi.admin.repository.AdminRepository;
-import org.springframework.transaction.annotation.Transactional;
-
 import skyware.product.skywareapi.role.repository.RoleRepository;
+
 import java.util.Optional;
 
 @RequiredArgsConstructor
@@ -34,7 +33,8 @@ public class SuperAdminService {
     private final RoleRepository roleRepository;
 
     public SuperAdminResponseDto login(LoginPayloadDto loginPayloadDto){
-        Optional<SuperAdminEntity> superAdminEntity = superAdminRepository.findByEmail(loginPayloadDto.getEmail());
+        String email = loginPayloadDto.getEmail().trim();
+        Optional<SuperAdminEntity> superAdminEntity = superAdminRepository.findByEmail(email);
         if(superAdminEntity.isPresent()){
             SuperAdminEntity superAdmin = superAdminEntity.get();
             if (!passwordEncoder.matches(loginPayloadDto.getPassword(), superAdmin.getPassword())) {
@@ -49,7 +49,7 @@ public class SuperAdminService {
                     .build();
         }
 
-        Optional<AdminEntity> adminOpt = adminRepository.findByEmail(loginPayloadDto.getEmail());
+        Optional<AdminEntity> adminOpt = adminRepository.findByEmail(email);
         if(adminOpt.isEmpty()){
             throw new ValidationError("email not found");
         }

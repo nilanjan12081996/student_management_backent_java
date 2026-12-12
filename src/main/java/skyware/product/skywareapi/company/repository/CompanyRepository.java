@@ -14,4 +14,5 @@ public interface CompanyRepository extends JpaRepository<CompanyEntity, Long> {
     Optional<CompanyEntity> findByPhone(String phone);
     List<CompanyEntity> findByAdminApprove(Integer adminApprove, Sort sort);
     List<CompanyEntity> findByAdminApprove(Integer adminApprove);
+    List<CompanyEntity> findByStatus(Integer status, Sort sort);
 }

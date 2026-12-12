@@ -7,6 +7,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.annotation.*;
+import skyware.product.config.AuthLoginHelper;
 import skyware.product.error.ValidationError;
 import skyware.product.skywareapi.company.dto.CompanyActivateRequestDto;
 import skyware.product.skywareapi.company.dto.CompanyRegisterRequestDto;
@@ -14,26 +15,37 @@ import skyware.product.skywareapi.company.dto.CompanyResponseDto;
 import skyware.product.skywareapi.company.dto.CompanyUpdateRequestDto;
 import skyware.product.skywareapi.company.dto.CompanyVerifyOtpRequestDto;
 import skyware.product.skywareapi.company.service.CompanyService;
+import skyware.product.skywareapi.superadmin.dto.LoginPayloadDto;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 @RestController
-@RequestMapping("/skyware/api/company")
+@RequestMapping({"/skyware/api/company", "/skyware/api/organaisation"})
 @RequiredArgsConstructor
 public class CompanyController {
 
     private final CompanyService companyService;
+    private final AuthLoginHelper authLoginHelper;
+
+    @PostMapping("/login")
+    public ResponseEntity<?> loginCompany(@Valid @RequestBody LoginPayloadDto loginPayloadDto, BindingResult bindingResult) {
+        return authLoginHelper.executeLogin(bindingResult, () -> companyService.login(loginPayloadDto));
+    }
 
     @PostMapping("/register")
     public ResponseEntity<?> registerCompany(@Valid @RequestBody CompanyRegisterRequestDto registerDto, BindingResult bindingResult) {
         Map<String, Object> response = new HashMap<>();
 
-        if (bindingResult.hasErrors()) {
+        boolean missingPassword = registerDto.getPassword() == null || registerDto.getPassword().isBlank();
+        if (bindingResult.hasErrors() || missingPassword) {
             Map<String, String> errors = new HashMap<>();
             for (FieldError error : bindingResult.getFieldErrors()) {
                 errors.put(error.getField(), error.getDefaultMessage());
+            }
+            if (missingPassword) {
+                errors.put("password", "Password is required");
             }
             response.put("message", "validation error");
             response.put("status", false);
@@ -324,50 +336,88 @@ public class CompanyController {
     @PreAuthorize("hasRole('SUPERADMIN')")
     public ResponseEntity<?> getAllCompanies(
             @RequestParam(value = "admin_approve", required = false) Integer adminApproveSnake,
-            @RequestParam(value = "adminApprove", required = false) Integer adminApproveCamel) {
-        Map<String, Object> response = new HashMap<>();
+            @RequestParam(value = "adminApprove", required = false) Integer adminApproveCamel,
+            @RequestParam(value = "status", required = false) Integer status) {
         Integer targetAdminApprove = adminApproveSnake != null ? adminApproveSnake : adminApproveCamel;
         try {
-            List<CompanyResponseDto> companies = (targetAdminApprove != null)
-                    ? companyService.getCompaniesByAdminApprove(targetAdminApprove)
-                    : companyService.getAllCompanies();
-
-            String message = (targetAdminApprove != null)
-                    ? "Companies with admin_approve = " + targetAdminApprove + " fetched successfully"
-                    : "Company list fetched successfully";
-
-            response.put("statusCode", 200);
-            response.put("status", true);
-            response.put("message", message);
-            response.put("totalCompanies", companies.size());
-            response.put("data", companies);
-            return ResponseEntity.ok(response);
+            List<CompanyResponseDto> companies;
+            String message;
+            if (targetAdminApprove != null) {
+                companies = companyService.getCompaniesByAdminApprove(targetAdminApprove);
+                message = "Companies with admin_approve = " + targetAdminApprove + " fetched successfully";
+            } else if (status != null) {
+                companies = companyService.getCompaniesByStatus(status);
+                message = "Companies with status = " + status + " fetched successfully";
+            } else {
+                companies = companyService.getAllCompanies();
+                message = "Company list fetched successfully";
+            }
+            return buildCompanyListResponse(companies, message);
         } catch (Exception e) {
-            response.put("statusCode", 400);
-            response.put("status", false);
-            response.put("message", e.getMessage() != null ? e.getMessage() : "An unexpected error occurred while fetching company list");
-            return ResponseEntity.status(400).body(response);
+            return buildCompanyListError(e, "An unexpected error occurred while fetching company list");
+        }
+    }
+
+    @GetMapping({"/active", "/active-list"})
+    @PreAuthorize("hasRole('SUPERADMIN')")
+    public ResponseEntity<?> getActiveCompanies() {
+        try {
+            List<CompanyResponseDto> companies = companyService.getCompaniesByStatus(1);
+            return buildCompanyListResponse(companies, "Active company list (status = 1) fetched successfully");
+        } catch (Exception e) {
+            return buildCompanyListError(e, "An unexpected error occurred while fetching active company list");
+        }
+    }
+
+    @GetMapping({"/inactive", "/inactive-list"})
+    @PreAuthorize("hasRole('SUPERADMIN')")
+    public ResponseEntity<?> getInactiveCompanies() {
+        try {
+            List<CompanyResponseDto> companies = companyService.getCompaniesByStatus(0);
+            return buildCompanyListResponse(companies, "Inactive company list (status = 0) fetched successfully");
+        } catch (Exception e) {
+            return buildCompanyListError(e, "An unexpected error occurred while fetching inactive company list");
+        }
+    }
+
+    @GetMapping({"/approved", "/admin-approved", "/admin-approve-active"})
+    @PreAuthorize("hasRole('SUPERADMIN')")
+    public ResponseEntity<?> getApprovedCompanies() {
+        try {
+            List<CompanyResponseDto> companies = companyService.getCompaniesByAdminApprove(1);
+            return buildCompanyListResponse(companies, "Admin approved company list (admin_approve = 1) fetched successfully");
+        } catch (Exception e) {
+            return buildCompanyListError(e, "An unexpected error occurred while fetching approved company list");
         }
     }
 
     @GetMapping({"/pending-approval", "/unapproved", "/admin-approve-pending", "/pending"})
     @PreAuthorize("hasRole('SUPERADMIN')")
     public ResponseEntity<?> getUnapprovedCompanies() {
-        Map<String, Object> response = new HashMap<>();
         try {
             List<CompanyResponseDto> companies = companyService.getCompaniesByAdminApprove(0);
-            response.put("statusCode", 200);
-            response.put("status", true);
-            response.put("message", "Pending admin-approval (admin_approve = 0) company list fetched successfully");
-            response.put("totalCompanies", companies.size());
-            response.put("data", companies);
-            return ResponseEntity.ok(response);
+            return buildCompanyListResponse(companies, "Pending admin-approval (admin_approve = 0) company list fetched successfully");
         } catch (Exception e) {
-            response.put("statusCode", 400);
-            response.put("status", false);
-            response.put("message", e.getMessage() != null ? e.getMessage() : "An unexpected error occurred while fetching unapproved company list");
-            return ResponseEntity.status(400).body(response);
+            return buildCompanyListError(e, "An unexpected error occurred while fetching unapproved company list");
         }
+    }
+
+    private ResponseEntity<?> buildCompanyListResponse(List<CompanyResponseDto> companies, String message) {
+        Map<String, Object> response = new HashMap<>();
+        response.put("statusCode", 200);
+        response.put("status", true);
+        response.put("message", message);
+        response.put("totalCompanies", companies.size());
+        response.put("data", companies);
+        return ResponseEntity.ok(response);
+    }
+
+    private ResponseEntity<?> buildCompanyListError(Exception e, String fallbackMessage) {
+        Map<String, Object> response = new HashMap<>();
+        response.put("statusCode", 400);
+        response.put("status", false);
+        response.put("message", e.getMessage() != null ? e.getMessage() : fallbackMessage);
+        return ResponseEntity.status(400).body(response);
     }
 
     @PatchMapping(value = {"/toggle-status/{id}", "/status/{id}", "/{id}/toggle-status"})

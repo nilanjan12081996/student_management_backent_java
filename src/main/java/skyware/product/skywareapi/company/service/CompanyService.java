@@ -3,15 +3,20 @@ package skyware.product.skywareapi.company.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import skyware.product.config.AuthLoginHelper;
+import skyware.product.config.JwtUtil;
 import skyware.product.error.ValidationError;
+import skyware.product.skywareapi.company.dto.CompanyLoginResponseDto;
 import skyware.product.skywareapi.company.dto.CompanyRegisterRequestDto;
 import skyware.product.skywareapi.company.dto.CompanyResponseDto;
 import skyware.product.skywareapi.company.dto.CompanyUpdateRequestDto;
 import skyware.product.skywareapi.company.dto.CompanyVerifyOtpRequestDto;
 import skyware.product.skywareapi.company.entity.CompanyEntity;
 import skyware.product.skywareapi.company.repository.CompanyRepository;
+import skyware.product.skywareapi.superadmin.dto.LoginPayloadDto;
 import skyware.product.skywareapi.teacher.repository.TeacherCompanyMapRepository;
 
 import java.security.SecureRandom;
@@ -27,10 +32,42 @@ public class CompanyService {
     private final CompanyRepository companyRepository;
     private final CompanyEmailService companyEmailService;
     private final TeacherCompanyMapRepository teacherCompanyMapRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtUtil jwtUtil;
+    private final AuthLoginHelper authLoginHelper;
     private final SecureRandom random = new SecureRandom();
+
+    /**
+     * Authenticate an organisation (company) account via email and password.
+     * Requires admin_approve == 1.
+     */
+    public CompanyLoginResponseDto login(LoginPayloadDto loginPayloadDto) {
+        String email = loginPayloadDto.getEmail().trim();
+        CompanyEntity company = companyRepository.findByEmail(email)
+                .orElseThrow(() -> new ValidationError("email not found"));
+
+        authLoginHelper.verifyPasswordAndAccountCondition(
+                loginPayloadDto.getPassword(),
+                company.getPassword(),
+                company.getAdminApprove() != null && company.getAdminApprove() == 1,
+                "Password is not set for this company",
+                "Company account is not approved by admin yet"
+        );
+
+        String jwtToken = jwtUtil.generateToken(company.getEmail(), "COMPANY", company.getId());
+        return CompanyLoginResponseDto.builder()
+                .token(jwtToken)
+                .role("COMPANY")
+                .company(toDto(company))
+                .build();
+    }
 
     @Transactional
     public CompanyResponseDto register(CompanyRegisterRequestDto dto) {
+        if (dto.getPassword() == null || dto.getPassword().isBlank()) {
+            throw new ValidationError("Password is required");
+        }
+        String encodedPassword = passwordEncoder.encode(dto.getPassword());
         int createdBySuperadmin = (isCurrentUserSuperAdmin() || (dto.getCreatedBySuperadmin() != null && dto.getCreatedBySuperadmin() == 1)) ? 1 : 0;
 
         // Check if email already exists
@@ -50,6 +87,7 @@ public class CompanyService {
             // Unverified company re-registering: generate new OTP and resend
             int otp = 100000 + random.nextInt(900000);
             existing.setName(dto.getName());
+            existing.setPassword(encodedPassword);
             existing.setPhone(dto.getPhone());
             existing.setDomain(dto.getDomain());
             existing.setOtp(otp);
@@ -77,6 +115,7 @@ public class CompanyService {
         CompanyEntity newCompany = CompanyEntity.builder()
                 .name(dto.getName())
                 .email(dto.getEmail())
+                .password(encodedPassword)
                 .phone(dto.getPhone())
                 .domain(dto.getDomain())
                 .otp(otp)
@@ -208,6 +247,16 @@ public class CompanyService {
                 .collect(Collectors.toList());
     }
 
+    public List<CompanyResponseDto> getCompaniesByStatus(Integer status) {
+        if (status == null) {
+            return getAllCompanies();
+        }
+        return companyRepository.findByStatus(status, Sort.by(Sort.Direction.DESC, "id"))
+                .stream()
+                .map(this::mapToDto)
+                .collect(Collectors.toList());
+    }
+
     @Transactional
     public CompanyResponseDto approveCompany(Long id) {
         if (id == null) {
@@ -248,6 +297,10 @@ public class CompanyService {
         // Enforce created_by_superadmin = 1
         dto.setCreatedBySuperadmin(1);
 
+        String encodedPassword = (dto.getPassword() != null && !dto.getPassword().isBlank())
+                ? passwordEncoder.encode(dto.getPassword())
+                : null;
+
         // Check if email already exists
         Optional<CompanyEntity> existingEmailOpt = companyRepository.findByEmail(dto.getEmail());
         if (existingEmailOpt.isPresent()) {
@@ -265,6 +318,9 @@ public class CompanyService {
             // Unverified company re-registering: activate and approve directly for SuperAdmin
             int otp = 100000 + random.nextInt(900000);
             existing.setName(dto.getName());
+            if (encodedPassword != null) {
+                existing.setPassword(encodedPassword);
+            }
             existing.setPhone(dto.getPhone());
             existing.setDomain(dto.getDomain());
             existing.setOtp(otp);
@@ -289,6 +345,7 @@ public class CompanyService {
         CompanyEntity newCompany = CompanyEntity.builder()
                 .name(dto.getName())
                 .email(dto.getEmail())
+                .password(encodedPassword)
                 .phone(dto.getPhone())
                 .domain(dto.getDomain())
                 .otp(otp)
@@ -398,6 +455,14 @@ public class CompanyService {
     }
 
     private CompanyResponseDto mapToDto(CompanyEntity entity) {
+        return toDto(entity);
+    }
+
+    public static CompanyResponseDto toDto(CompanyEntity entity) {
+        String createdByValue = (entity.getCreatedBySuperadmin() != null && entity.getCreatedBySuperadmin() == 1)
+                ? "superadmin"
+                : entity.getName();
+
         return CompanyResponseDto.builder()
                 .id(entity.getId())
                 .name(entity.getName())
@@ -408,7 +473,7 @@ public class CompanyService {
                 .verifyotp(entity.getVerifyotp())
                 .status(entity.getStatus())
                 .adminApprove(entity.getAdminApprove())
-                .createdBySuperadmin(entity.getCreatedBySuperadmin() != null ? entity.getCreatedBySuperadmin() : 0)
+                .createdBySuperadmin(createdByValue)
                 .createdAt(entity.getCreatedAt())
                 .updatedAt(entity.getUpdatedAt())
                 .build();

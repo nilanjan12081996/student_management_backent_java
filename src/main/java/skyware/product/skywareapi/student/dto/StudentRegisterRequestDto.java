@@ -22,6 +22,9 @@ public class StudentRegisterRequestDto {
     @Email(message = "Valid email is required")
     private String email;
 
+    @NotBlank(message = "Password is required")
+    private String password;
+
     @JsonAlias({"mobile", "phone", "phone_number", "phoneNumber"})
     private String mobile;
 }

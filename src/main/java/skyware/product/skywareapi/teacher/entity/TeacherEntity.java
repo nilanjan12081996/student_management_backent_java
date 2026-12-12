@@ -23,6 +23,9 @@ public class TeacherEntity {
     @Column(name = "email", nullable = false)
     private String email;
 
+    @Column(name = "password")
+    private String password;
+
     @Column(name = "phone", unique = true)
     private String phone;
 

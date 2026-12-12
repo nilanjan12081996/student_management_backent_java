@@ -61,11 +61,12 @@ class ProductApplicationTests {
 		try (var conn = dataSource.getConnection();
 		     var stmt = conn.createStatement()) {
 			var rs = stmt.executeQuery("DESCRIBE teachers");
-			boolean hasName = false, hasEmail = false, hasPhone = false, hasOtp = false, hasVerifyotp = false, hasStatus = false;
+			boolean hasName = false, hasEmail = false, hasPassword = false, hasPhone = false, hasOtp = false, hasVerifyotp = false, hasStatus = false;
 			while (rs.next()) {
 				String field = rs.getString("Field");
 				if ("name".equalsIgnoreCase(field)) hasName = true;
 				if ("email".equalsIgnoreCase(field)) hasEmail = true;
+				if ("password".equalsIgnoreCase(field)) hasPassword = true;
 				if ("phone".equalsIgnoreCase(field)) hasPhone = true;
 				if ("otp".equalsIgnoreCase(field)) hasOtp = true;
 				if ("verifyotp".equalsIgnoreCase(field)) hasVerifyotp = true;
@@ -73,10 +74,26 @@ class ProductApplicationTests {
 			}
 			assertTrue(hasName);
 			assertTrue(hasEmail);
+			assertTrue(hasPassword);
 			assertTrue(hasPhone);
 			assertTrue(hasOtp);
 			assertTrue(hasVerifyotp);
 			assertTrue(hasStatus);
+		}
+	}
+
+	@Test
+	void testCompaniesTableHasPasswordColumn() throws Exception {
+		try (var conn = dataSource.getConnection();
+		     var stmt = conn.createStatement()) {
+			var rs = stmt.executeQuery("DESCRIBE companies");
+			boolean hasPassword = false;
+			while (rs.next()) {
+				if ("password".equalsIgnoreCase(rs.getString("Field"))) {
+					hasPassword = true;
+				}
+			}
+			assertTrue(hasPassword);
 		}
 	}
 

@@ -7,7 +7,9 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.annotation.*;
+import skyware.product.config.AuthLoginHelper;
 import skyware.product.error.ValidationError;
+import skyware.product.skywareapi.superadmin.dto.LoginPayloadDto;
 import skyware.product.skywareapi.teacher.dto.TeacherRegisterRequestDto;
 import skyware.product.skywareapi.teacher.dto.TeacherResponseDto;
 import skyware.product.skywareapi.teacher.dto.TeacherUpdateRequestDto;
@@ -32,15 +34,25 @@ public class TeacherController {
     private final TeacherService teacherService;
     private final TeacherSpecialisationMapService teacherSpecialisationMapService;
     private final TeacherCompanyMapService teacherCompanyMapService;
+    private final AuthLoginHelper authLoginHelper;
+
+    @PostMapping("/login")
+    public ResponseEntity<?> loginTeacher(@Valid @RequestBody LoginPayloadDto loginPayloadDto, BindingResult bindingResult) {
+        return authLoginHelper.executeLogin(bindingResult, () -> teacherService.login(loginPayloadDto));
+    }
 
     @PostMapping("/register")
     public ResponseEntity<?> registerTeacher(@Valid @RequestBody TeacherRegisterRequestDto registerDto, BindingResult bindingResult) {
         Map<String, Object> response = new HashMap<>();
 
-        if (bindingResult.hasErrors()) {
+        boolean missingPassword = registerDto.getPassword() == null || registerDto.getPassword().isBlank();
+        if (bindingResult.hasErrors() || missingPassword) {
             Map<String, String> errors = new HashMap<>();
             for (FieldError error : bindingResult.getFieldErrors()) {
                 errors.put(error.getField(), error.getDefaultMessage());
+            }
+            if (missingPassword) {
+                errors.put("password", "Password is required");
             }
             response.put("message", "validation error");
             response.put("status", false);
@@ -146,22 +158,59 @@ public class TeacherController {
 
     @GetMapping({"", "/list", "/all"})
     @PreAuthorize("hasRole('SUPERADMIN')")
-    public ResponseEntity<?> getAllTeachers() {
-        Map<String, Object> response = new HashMap<>();
+    public ResponseEntity<?> getAllTeachers(
+            @RequestParam(value = "status", required = false) Integer status) {
         try {
-            List<TeacherResponseDto> teachers = teacherService.getAllTeachers();
-            response.put("statusCode", 200);
-            response.put("status", true);
-            response.put("message", "Teacher list fetched successfully");
-            response.put("totalTeachers", teachers.size());
-            response.put("data", teachers);
-            return ResponseEntity.ok(response);
+            List<TeacherResponseDto> teachers = (status != null)
+                    ? teacherService.getTeachersByStatus(status)
+                    : teacherService.getAllTeachers();
+            String message = (status != null)
+                    ? "Teachers with status = " + status + " fetched successfully"
+                    : "Teacher list fetched successfully";
+            return buildTeacherListResponse(teachers, message);
         } catch (Exception e) {
-            response.put("statusCode", 400);
-            response.put("status", false);
-            response.put("message", e.getMessage() != null ? e.getMessage() : "An unexpected error occurred while fetching teacher list");
-            return ResponseEntity.status(400).body(response);
+            return buildTeacherListError(e, "An unexpected error occurred while fetching teacher list");
         }
+    }
+
+    @GetMapping({"/active", "/active-list"})
+    @PreAuthorize("hasRole('SUPERADMIN')")
+    public ResponseEntity<?> getActiveTeachers() {
+        try {
+            List<TeacherResponseDto> teachers = teacherService.getTeachersByStatus(1);
+            return buildTeacherListResponse(teachers, "Active teacher list (status = 1) fetched successfully");
+        } catch (Exception e) {
+            return buildTeacherListError(e, "An unexpected error occurred while fetching active teacher list");
+        }
+    }
+
+    @GetMapping({"/inactive", "/inactive-list"})
+    @PreAuthorize("hasRole('SUPERADMIN')")
+    public ResponseEntity<?> getInactiveTeachers() {
+        try {
+            List<TeacherResponseDto> teachers = teacherService.getTeachersByStatus(0);
+            return buildTeacherListResponse(teachers, "Inactive teacher list (status = 0) fetched successfully");
+        } catch (Exception e) {
+            return buildTeacherListError(e, "An unexpected error occurred while fetching inactive teacher list");
+        }
+    }
+
+    private ResponseEntity<?> buildTeacherListResponse(List<TeacherResponseDto> teachers, String message) {
+        Map<String, Object> response = new HashMap<>();
+        response.put("statusCode", 200);
+        response.put("status", true);
+        response.put("message", message);
+        response.put("totalTeachers", teachers.size());
+        response.put("data", teachers);
+        return ResponseEntity.ok(response);
+    }
+
+    private ResponseEntity<?> buildTeacherListError(Exception e, String fallbackMessage) {
+        Map<String, Object> response = new HashMap<>();
+        response.put("statusCode", 400);
+        response.put("status", false);
+        response.put("message", e.getMessage() != null ? e.getMessage() : fallbackMessage);
+        return ResponseEntity.status(400).body(response);
     }
 
     @PatchMapping(value = {"/toggle-status/{id}", "/status/{id}", "/{id}/toggle-status"})

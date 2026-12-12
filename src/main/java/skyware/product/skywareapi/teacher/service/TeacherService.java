@@ -3,9 +3,14 @@ package skyware.product.skywareapi.teacher.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import skyware.product.config.AuthLoginHelper;
+import skyware.product.config.JwtUtil;
 import skyware.product.error.ValidationError;
+import skyware.product.skywareapi.superadmin.dto.LoginPayloadDto;
+import skyware.product.skywareapi.teacher.dto.TeacherLoginResponseDto;
 import skyware.product.skywareapi.teacher.dto.TeacherRegisterRequestDto;
 import skyware.product.skywareapi.teacher.dto.TeacherResponseDto;
 import skyware.product.skywareapi.teacher.dto.TeacherUpdateRequestDto;
@@ -29,10 +34,42 @@ public class TeacherService {
     private final TeacherEmailService teacherEmailService;
     private final TeacherCompanyMapRepository teacherCompanyMapRepository;
     private final TeacherSpecialisationMapRepository teacherSpecialisationMapRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtUtil jwtUtil;
+    private final AuthLoginHelper authLoginHelper;
     private final SecureRandom random = new SecureRandom();
+
+    /**
+     * Authenticate a teacher account via email and password.
+     * Requires status == 1.
+     */
+    public TeacherLoginResponseDto login(LoginPayloadDto loginPayloadDto) {
+        String email = loginPayloadDto.getEmail().trim();
+        TeacherEntity teacher = teacherRepository.findByEmail(email)
+                .orElseThrow(() -> new ValidationError("email not found"));
+
+        authLoginHelper.verifyPasswordAndAccountCondition(
+                loginPayloadDto.getPassword(),
+                teacher.getPassword(),
+                teacher.getStatus() != null && teacher.getStatus() == 1,
+                "Password is not set for this teacher",
+                "Teacher account is not active"
+        );
+
+        String jwtToken = jwtUtil.generateToken(teacher.getEmail(), "TEACHER", teacher.getId());
+        return TeacherLoginResponseDto.builder()
+                .token(jwtToken)
+                .role("TEACHER")
+                .teacher(toDto(teacher))
+                .build();
+    }
 
     @Transactional
     public TeacherResponseDto register(TeacherRegisterRequestDto dto) {
+        if (dto.getPassword() == null || dto.getPassword().isBlank()) {
+            throw new ValidationError("Password is required");
+        }
+        String encodedPassword = passwordEncoder.encode(dto.getPassword());
         int createdBySuperadmin = (isCurrentUserSuperAdmin() || (dto.getCreatedBySuperadmin() != null && dto.getCreatedBySuperadmin() == 1)) ? 1 : 0;
 
         // Check if email already exists
@@ -52,6 +89,7 @@ public class TeacherService {
             // Unverified teacher re-registering: generate new OTP and resend
             int otp = 100000 + random.nextInt(900000);
             existing.setName(dto.getName());
+            existing.setPassword(encodedPassword);
             existing.setPhone(dto.getPhone());
             existing.setOtp(otp);
             existing.setVerifyotp(0);
@@ -78,6 +116,7 @@ public class TeacherService {
         TeacherEntity newTeacher = TeacherEntity.builder()
                 .name(dto.getName())
                 .email(dto.getEmail())
+                .password(encodedPassword)
                 .phone(dto.getPhone())
                 .otp(otp)
                 .verifyotp(0)
@@ -131,6 +170,10 @@ public class TeacherService {
         String phone = dto.getPhone().trim();
         int statusVal = (dto.getStatus() != null) ? dto.getStatus() : 1;
 
+        String encodedPassword = (dto.getPassword() != null && !dto.getPassword().isBlank())
+                ? passwordEncoder.encode(dto.getPassword())
+                : null;
+
         // Check if email already exists
         Optional<TeacherEntity> existingEmailOpt = teacherRepository.findByEmail(email);
         if (existingEmailOpt.isPresent()) {
@@ -148,6 +191,9 @@ public class TeacherService {
             // Unverified teacher re-registering: activate directly for SuperAdmin
             int otp = 100000 + random.nextInt(900000);
             existing.setName(name);
+            if (encodedPassword != null) {
+                existing.setPassword(encodedPassword);
+            }
             existing.setPhone(phone);
             existing.setOtp(otp);
             existing.setVerifyotp(1);
@@ -170,6 +216,7 @@ public class TeacherService {
         TeacherEntity newTeacher = TeacherEntity.builder()
                 .name(name)
                 .email(email)
+                .password(encodedPassword)
                 .phone(phone)
                 .otp(otp)
                 .verifyotp(1)
@@ -276,6 +323,16 @@ public class TeacherService {
                 .collect(Collectors.toList());
     }
 
+    public List<TeacherResponseDto> getTeachersByStatus(Integer status) {
+        if (status == null) {
+            return getAllTeachers();
+        }
+        return teacherRepository.findByStatus(status, Sort.by(Sort.Direction.DESC, "id"))
+                .stream()
+                .map(this::mapToDto)
+                .collect(Collectors.toList());
+    }
+
     @Transactional
     public TeacherResponseDto toggleTeacherStatus(Long id) {
         if (id == null) {
@@ -293,6 +350,14 @@ public class TeacherService {
     }
 
     private TeacherResponseDto mapToDto(TeacherEntity teacher) {
+        return toDto(teacher);
+    }
+
+    public static TeacherResponseDto toDto(TeacherEntity teacher) {
+        String createdByValue = (teacher.getCreatedBySuperadmin() != null && teacher.getCreatedBySuperadmin() == 1)
+                ? "superadmin"
+                : teacher.getName();
+
         return TeacherResponseDto.builder()
                 .id(teacher.getId())
                 .name(teacher.getName())
@@ -301,7 +366,7 @@ public class TeacherService {
                 .otp(teacher.getOtp())
                 .verifyotp(teacher.getVerifyotp())
                 .status(teacher.getStatus())
-                .createdBySuperadmin(teacher.getCreatedBySuperadmin() != null ? teacher.getCreatedBySuperadmin() : 0)
+                .createdBySuperadmin(createdByValue)
                 .createdAt(teacher.getCreatedAt())
                 .updatedAt(teacher.getUpdatedAt())
                 .build();

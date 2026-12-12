@@ -23,6 +23,9 @@ public class CompanyEntity {
     @Column(name = "email", nullable = false, unique = true)
     private String email;
 
+    @Column(name = "password")
+    private String password;
+
     @Column(name = "phone", nullable = false, unique = true)
     private String phone;
 
