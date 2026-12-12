@@ -397,8 +397,30 @@ public class CompanyController {
         try {
             List<CompanyResponseDto> companies = companyService.getCompaniesByAdminApprove(0);
             return buildCompanyListResponse(companies, "Pending admin-approval (admin_approve = 0) company list fetched successfully");
+<<<<<<< HEAD
         } catch (Exception e) {
             return buildCompanyListError(e, "An unexpected error occurred while fetching unapproved company list");
+=======
+        } catch (Exception e) {
+            return buildCompanyListError(e, "An unexpected error occurred while fetching unapproved company list");
+        }
+    }
+
+    @GetMapping({"/count", "/total"})
+    @PreAuthorize("hasRole('SUPERADMIN')")
+    public ResponseEntity<?> getTotalCompaniesCount() {
+        try {
+            long totalCompanies = companyService.getTotalCompaniesCount();
+            Map<String, Object> response = new HashMap<>();
+            response.put("statusCode", 200);
+            response.put("status", true);
+            response.put("message", "Total companies count fetched successfully");
+            response.put("totalCompanies", totalCompanies);
+            response.put("data", Map.of("totalCompanies", totalCompanies));
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            return buildCompanyListError(e, "An unexpected error occurred while fetching total companies count");
+>>>>>>> c664b45742dbbbadad1910a7b9c73d42180d7d0c
         }
     }
 

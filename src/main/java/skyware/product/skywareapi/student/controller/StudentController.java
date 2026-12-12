@@ -241,6 +241,7 @@ public class StudentController {
                     ? "Students with is_active = " + targetIsActive + " fetched successfully"
                     : "Student list fetched successfully";
             return buildStudentListResponse(students, message);
+<<<<<<< HEAD
         } catch (Exception e) {
             return buildStudentListError(e, "An unexpected error occurred while fetching students");
         }
@@ -268,6 +269,52 @@ public class StudentController {
         }
     }
 
+=======
+        } catch (Exception e) {
+            return buildStudentListError(e, "An unexpected error occurred while fetching students");
+        }
+    }
+
+    @GetMapping({"/active", "/active-list"})
+    @PreAuthorize("hasRole('SUPERADMIN')")
+    public ResponseEntity<?> getActiveStudents() {
+        try {
+            List<StudentResponseDto> students = studentService.getStudentsByIsActive(1);
+            return buildStudentListResponse(students, "Active student list (is_active = 1) fetched successfully");
+        } catch (Exception e) {
+            return buildStudentListError(e, "An unexpected error occurred while fetching active students");
+        }
+    }
+
+    @GetMapping({"/inactive", "/inactive-list"})
+    @PreAuthorize("hasRole('SUPERADMIN')")
+    public ResponseEntity<?> getInactiveStudents() {
+        try {
+            List<StudentResponseDto> students = studentService.getStudentsByIsActive(0);
+            return buildStudentListResponse(students, "Inactive student list (is_active = 0) fetched successfully");
+        } catch (Exception e) {
+            return buildStudentListError(e, "An unexpected error occurred while fetching inactive students");
+        }
+    }
+
+    @GetMapping({"/count", "/total"})
+    @PreAuthorize("hasRole('SUPERADMIN')")
+    public ResponseEntity<?> getTotalStudentsCount() {
+        try {
+            long totalStudents = studentService.getTotalStudentsCount();
+            Map<String, Object> response = new HashMap<>();
+            response.put("statusCode", 200);
+            response.put("status", true);
+            response.put("message", "Total students count fetched successfully");
+            response.put("totalStudents", totalStudents);
+            response.put("data", Map.of("totalStudents", totalStudents));
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            return buildStudentListError(e, "An unexpected error occurred while fetching total students count");
+        }
+    }
+
+>>>>>>> c664b45742dbbbadad1910a7b9c73d42180d7d0c
     private ResponseEntity<?> buildStudentListResponse(List<StudentResponseDto> students, String message) {
         Map<String, Object> response = new HashMap<>();
         response.put("statusCode", 200);

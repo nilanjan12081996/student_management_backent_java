@@ -333,6 +333,13 @@ public class TeacherService {
                 .collect(Collectors.toList());
     }
 
+<<<<<<< HEAD
+=======
+    public long getTotalTeachersCount() {
+        return teacherRepository.count();
+    }
+
+>>>>>>> c664b45742dbbbadad1910a7b9c73d42180d7d0c
     @Transactional
     public TeacherResponseDto toggleTeacherStatus(Long id) {
         if (id == null) {
@@ -350,10 +357,13 @@ public class TeacherService {
     }
 
     private TeacherResponseDto mapToDto(TeacherEntity teacher) {
+<<<<<<< HEAD
         return toDto(teacher);
     }
 
     public static TeacherResponseDto toDto(TeacherEntity teacher) {
+=======
+>>>>>>> c664b45742dbbbadad1910a7b9c73d42180d7d0c
         String createdByValue = (teacher.getCreatedBySuperadmin() != null && teacher.getCreatedBySuperadmin() == 1)
                 ? "superadmin"
                 : teacher.getName();

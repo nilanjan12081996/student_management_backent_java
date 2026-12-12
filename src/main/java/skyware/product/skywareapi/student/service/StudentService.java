@@ -293,6 +293,13 @@ public class StudentService {
                 .collect(Collectors.toList());
     }
 
+<<<<<<< HEAD
+=======
+    public long getTotalStudentsCount() {
+        return studentRepository.count();
+    }
+
+>>>>>>> c664b45742dbbbadad1910a7b9c73d42180d7d0c
     @Transactional
     public StudentResponseDto updateStudent(Long id, StudentUpdateRequestDto dto) {
         if (dto == null) {
@@ -392,10 +399,13 @@ public class StudentService {
     }
 
     private StudentResponseDto mapToDto(StudentEntity entity) {
+<<<<<<< HEAD
         return toDto(entity);
     }
 
     public static StudentResponseDto toDto(StudentEntity entity) {
+=======
+>>>>>>> c664b45742dbbbadad1910a7b9c73d42180d7d0c
         String addedByValue = (entity.getAddedBySuperadmin() != null && entity.getAddedBySuperadmin() == 1)
                 ? "superadmin"
                 : entity.getFullName();

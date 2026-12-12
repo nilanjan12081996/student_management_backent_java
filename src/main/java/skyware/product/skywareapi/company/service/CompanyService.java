@@ -257,6 +257,13 @@ public class CompanyService {
                 .collect(Collectors.toList());
     }
 
+<<<<<<< HEAD
+=======
+    public long getTotalCompaniesCount() {
+        return companyRepository.count();
+    }
+
+>>>>>>> c664b45742dbbbadad1910a7b9c73d42180d7d0c
     @Transactional
     public CompanyResponseDto approveCompany(Long id) {
         if (id == null) {
@@ -455,10 +462,13 @@ public class CompanyService {
     }
 
     private CompanyResponseDto mapToDto(CompanyEntity entity) {
+<<<<<<< HEAD
         return toDto(entity);
     }
 
     public static CompanyResponseDto toDto(CompanyEntity entity) {
+=======
+>>>>>>> c664b45742dbbbadad1910a7b9c73d42180d7d0c
         String createdByValue = (entity.getCreatedBySuperadmin() != null && entity.getCreatedBySuperadmin() == 1)
                 ? "superadmin"
                 : entity.getName();
