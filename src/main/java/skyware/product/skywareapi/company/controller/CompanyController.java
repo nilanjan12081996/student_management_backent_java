@@ -397,10 +397,6 @@ public class CompanyController {
         try {
             List<CompanyResponseDto> companies = companyService.getCompaniesByAdminApprove(0);
             return buildCompanyListResponse(companies, "Pending admin-approval (admin_approve = 0) company list fetched successfully");
-<<<<<<< HEAD
-        } catch (Exception e) {
-            return buildCompanyListError(e, "An unexpected error occurred while fetching unapproved company list");
-=======
         } catch (Exception e) {
             return buildCompanyListError(e, "An unexpected error occurred while fetching unapproved company list");
         }
@@ -420,7 +416,6 @@ public class CompanyController {
             return ResponseEntity.ok(response);
         } catch (Exception e) {
             return buildCompanyListError(e, "An unexpected error occurred while fetching total companies count");
->>>>>>> c664b45742dbbbadad1910a7b9c73d42180d7d0c
         }
     }
 

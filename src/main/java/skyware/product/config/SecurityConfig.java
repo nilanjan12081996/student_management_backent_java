@@ -91,11 +91,8 @@ public class SecurityConfig {
                                 "/skyware/api/student/active-list",
                                 "/skyware/api/student/inactive",
                                 "/skyware/api/student/inactive-list",
-<<<<<<< HEAD
-=======
                                 "/skyware/api/student/count",
                                 "/skyware/api/student/total",
->>>>>>> c664b45742dbbbadad1910a7b9c73d42180d7d0c
                                 "/skyware/api/student/add",
                                 "/skyware/api/student/create",
                                 "/skyware/api/student/save",
@@ -140,11 +137,8 @@ public class SecurityConfig {
                                 "/skyware/api/teacher/active-list",
                                 "/skyware/api/teacher/inactive",
                                 "/skyware/api/teacher/inactive-list",
-<<<<<<< HEAD
-=======
                                 "/skyware/api/teacher/count",
                                 "/skyware/api/teacher/total",
->>>>>>> c664b45742dbbbadad1910a7b9c73d42180d7d0c
                                 "/skyware/api/teacher/add",
                                 "/skyware/api/teacher/create",
                                 "/skyware/api/teacher/save",
