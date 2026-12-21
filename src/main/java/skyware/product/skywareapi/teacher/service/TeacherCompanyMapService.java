@@ -9,6 +9,7 @@ import skyware.product.skywareapi.company.entity.CompanyEntity;
 import skyware.product.skywareapi.company.repository.CompanyRepository;
 import skyware.product.skywareapi.teacher.dto.TeacherCompanyMapRequestDto;
 import skyware.product.skywareapi.teacher.dto.TeacherCompanyMapResponseDto;
+import skyware.product.skywareapi.teacher.dto.TeacherResponseDto;
 import skyware.product.skywareapi.teacher.entity.TeacherCompanyMapEntity;
 import skyware.product.skywareapi.teacher.entity.TeacherEntity;
 import skyware.product.skywareapi.teacher.repository.TeacherCompanyMapRepository;
@@ -16,7 +17,10 @@ import skyware.product.skywareapi.teacher.repository.TeacherRepository;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -106,6 +110,39 @@ public class TeacherCompanyMapService {
         }
 
         return result;
+    }
+
+    /**
+     * Get all active mapped teachers (with full details from teachers table) for a company.
+     */
+    public List<TeacherResponseDto> getTeachersByCompanyId(Long companyId) {
+        if (companyId == null) {
+            throw new ValidationError("Company ID is required");
+        }
+        companyRepository.findById(companyId)
+                .orElseThrow(() -> new ValidationError("Company not found with id: " + companyId));
+
+        List<TeacherCompanyMapEntity> activeMappings = teacherCompanyMapRepository.findByCompanyIdAndStatus(companyId, 1);
+        if (activeMappings.isEmpty()) {
+            return List.of();
+        }
+
+        List<Long> teacherIds = activeMappings.stream()
+                .map(TeacherCompanyMapEntity::getTeacherId)
+                .distinct()
+                .toList();
+
+        Map<Long, TeacherEntity> teachersById = teacherRepository.findAllById(teacherIds).stream()
+                .collect(Collectors.toMap(TeacherEntity::getId, Function.identity()));
+
+        List<TeacherResponseDto> teachers = new ArrayList<>();
+        for (Long teacherId : teacherIds) {
+            TeacherEntity teacher = teachersById.get(teacherId);
+            if (teacher != null) {
+                teachers.add(TeacherService.toDto(teacher));
+            }
+        }
+        return teachers;
     }
 
     /**

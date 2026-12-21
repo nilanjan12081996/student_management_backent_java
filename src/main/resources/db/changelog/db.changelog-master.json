@@ -44,6 +44,12 @@
     },
     {
       "include": {
+        "file": "migrations/sidebar/03_sidebar_org.json",
+        "relativeToChangelogFile": true
+      }
+    },
+    {
+      "include": {
         "file": "migrations/company/01_companies.json",
         "relativeToChangelogFile": true
       }

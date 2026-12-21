@@ -4,12 +4,15 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.annotation.*;
+import skyware.product.config.JwtUserDetails;
 import skyware.product.error.ValidationError;
 import skyware.product.skywareapi.teacher.dto.TeacherCompanyMapRequestDto;
 import skyware.product.skywareapi.teacher.dto.TeacherCompanyMapResponseDto;
+import skyware.product.skywareapi.teacher.dto.TeacherResponseDto;
 import skyware.product.skywareapi.teacher.service.TeacherCompanyMapService;
 
 import java.util.HashMap;
@@ -68,11 +71,73 @@ public class TeacherCompanyMapController {
     }
 
     /**
-     * Get company mapping for a specific teacher.
+     * Get all teachers mapped to the currently logged-in company (from JWT token).
      */
-    @GetMapping({"/teacher/{teacherId}", "/{teacherId}"})
-    @PreAuthorize("hasRole('SUPERADMIN')")
-    public ResponseEntity<?> getTeacherCompany(@PathVariable("teacherId") Long teacherId) {
+    @GetMapping({"/teachers", "/my-teachers"})
+    @PreAuthorize("hasRole('COMPANY')")
+    public ResponseEntity<?> getLoggedInCompanyTeachers(Authentication authentication) {
+        Long tokenCompanyId = extractAuthenticatedCompanyId(authentication);
+        if (tokenCompanyId == null) {
+            return buildUnauthorizedCompanyResponse();
+        }
+        return buildCompanyTeachersResponse(tokenCompanyId);
+    }
+
+    /**
+     * Get all teachers mapped to a specific company ID.
+     * Company tokens can only access their own company ID.
+     */
+    @GetMapping("/company/{companyId}")
+    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN', 'COMPANY')")
+    public ResponseEntity<?> getTeachersByCompanyId(
+            @PathVariable("companyId") Long companyId,
+            Authentication authentication) {
+        if (isCompanyRole(authentication)) {
+            Long tokenCompanyId = extractAuthenticatedCompanyId(authentication);
+            if (tokenCompanyId == null) {
+                return buildUnauthorizedCompanyResponse();
+            }
+            if (!tokenCompanyId.equals(companyId)) {
+                return buildForbiddenCompanyMismatchResponse();
+            }
+            return buildCompanyTeachersResponse(tokenCompanyId);
+        }
+        return buildCompanyTeachersResponse(companyId);
+    }
+
+    /**
+     * Get company mapping for a specific teacher (SUPERADMIN/ADMIN).
+     */
+    @GetMapping("/teacher/{teacherId}")
+    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN')")
+    public ResponseEntity<?> getTeacherCompanyByTeacherId(@PathVariable("teacherId") Long teacherId) {
+        return buildTeacherMappingResponse(teacherId);
+    }
+
+    /**
+     * Context-aware lookup by ID:
+     * - If logged in as COMPANY -> validates token company ID matches {id} and returns teachers under that company.
+     * - If logged in as SUPERADMIN/ADMIN -> returns company mappings for teacher {id} (existing behavior).
+     */
+    @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN', 'COMPANY')")
+    public ResponseEntity<?> getById(
+            @PathVariable("id") Long id,
+            Authentication authentication) {
+        if (isCompanyRole(authentication)) {
+            Long tokenCompanyId = extractAuthenticatedCompanyId(authentication);
+            if (tokenCompanyId == null) {
+                return buildUnauthorizedCompanyResponse();
+            }
+            if (!tokenCompanyId.equals(id)) {
+                return buildForbiddenCompanyMismatchResponse();
+            }
+            return buildCompanyTeachersResponse(tokenCompanyId);
+        }
+        return buildTeacherMappingResponse(id);
+    }
+
+    private ResponseEntity<?> buildTeacherMappingResponse(Long teacherId) {
         Map<String, Object> response = new HashMap<>();
         try {
             List<TeacherCompanyMapResponseDto> data = teacherCompanyMapService.getTeacherCompanyMappings(teacherId);
@@ -93,6 +158,58 @@ public class TeacherCompanyMapController {
             response.put("message", e.getMessage() != null ? e.getMessage() : "An unexpected error occurred");
             return ResponseEntity.status(400).body(response);
         }
+    }
+
+    private ResponseEntity<?> buildCompanyTeachersResponse(Long companyId) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            List<TeacherResponseDto> teachers = teacherCompanyMapService.getTeachersByCompanyId(companyId);
+            response.put("statusCode", 200);
+            response.put("status", true);
+            response.put("message", "Company teachers fetched successfully");
+            response.put("companyId", companyId);
+            response.put("totalTeachers", teachers.size());
+            response.put("data", teachers);
+            return ResponseEntity.ok(response);
+        } catch (ValidationError e) {
+            response.put("statusCode", 422);
+            response.put("status", false);
+            response.put("message", e.getMessage());
+            return ResponseEntity.status(422).body(response);
+        } catch (Exception e) {
+            response.put("statusCode", 400);
+            response.put("status", false);
+            response.put("message", e.getMessage() != null ? e.getMessage() : "An unexpected error occurred");
+            return ResponseEntity.status(400).body(response);
+        }
+    }
+
+    private boolean isCompanyRole(Authentication authentication) {
+        return authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_COMPANY".equals(a.getAuthority()));
+    }
+
+    private Long extractAuthenticatedCompanyId(Authentication authentication) {
+        if (authentication != null && authentication.getPrincipal() instanceof JwtUserDetails userDetails) {
+            return userDetails.getId();
+        }
+        return null;
+    }
+
+    private ResponseEntity<?> buildUnauthorizedCompanyResponse() {
+        Map<String, Object> response = new HashMap<>();
+        response.put("statusCode", 401);
+        response.put("status", false);
+        response.put("message", "Unauthorized: Valid company token with company id is required.");
+        return ResponseEntity.status(401).body(response);
+    }
+
+    private ResponseEntity<?> buildForbiddenCompanyMismatchResponse() {
+        Map<String, Object> response = new HashMap<>();
+        response.put("statusCode", 403);
+        response.put("status", false);
+        response.put("message", "Access denied: You can only view teachers mapped to your own company.");
+        return ResponseEntity.status(403).body(response);
     }
 
     /**

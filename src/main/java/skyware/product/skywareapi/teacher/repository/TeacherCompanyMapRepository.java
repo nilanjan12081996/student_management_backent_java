@@ -11,6 +11,7 @@ import java.util.Optional;
 public interface TeacherCompanyMapRepository extends JpaRepository<TeacherCompanyMapEntity, Long> {
     List<TeacherCompanyMapEntity> findByTeacherId(Long teacherId);
     List<TeacherCompanyMapEntity> findByCompanyId(Long companyId);
+    List<TeacherCompanyMapEntity> findByCompanyIdAndStatus(Long companyId, Integer status);
     Optional<TeacherCompanyMapEntity> findByTeacherIdAndCompanyId(Long teacherId, Long companyId);
     Optional<TeacherCompanyMapEntity> findByTeacherIdAndStatus(Long teacherId, Integer status);
     boolean existsByTeacherIdAndStatus(Long teacherId, Integer status);

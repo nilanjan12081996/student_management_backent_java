@@ -98,6 +98,35 @@ class ProductApplicationTests {
 	}
 
 	@Test
+	void testSidebarOrgTableExists() throws Exception {
+		try (var conn = dataSource.getConnection();
+		     var stmt = conn.createStatement()) {
+			var rs = stmt.executeQuery("DESCRIBE sidebar_org");
+			boolean hasId = false, hasName = false, hasShortName = false, hasParentId = false,
+					hasStatusId = false, hasIsActive = false, hasCreatedAt = false, hasUpdatedAt = false;
+			while (rs.next()) {
+				String field = rs.getString("Field");
+				if ("id".equalsIgnoreCase(field)) hasId = true;
+				if ("name".equalsIgnoreCase(field)) hasName = true;
+				if ("short_name".equalsIgnoreCase(field)) hasShortName = true;
+				if ("parent_id".equalsIgnoreCase(field)) hasParentId = true;
+				if ("status_id".equalsIgnoreCase(field)) hasStatusId = true;
+				if ("is_active".equalsIgnoreCase(field)) hasIsActive = true;
+				if ("created_at".equalsIgnoreCase(field)) hasCreatedAt = true;
+				if ("updated_at".equalsIgnoreCase(field)) hasUpdatedAt = true;
+			}
+			assertTrue(hasId);
+			assertTrue(hasName);
+			assertTrue(hasShortName);
+			assertTrue(hasParentId);
+			assertTrue(hasStatusId);
+			assertTrue(hasIsActive);
+			assertTrue(hasCreatedAt);
+			assertTrue(hasUpdatedAt);
+		}
+	}
+
+	@Test
 	void testTeacherCompanyMapsTableExists() throws Exception {
 		try (var conn = dataSource.getConnection();
 		     var stmt = conn.createStatement()) {

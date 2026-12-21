@@ -71,6 +71,44 @@ public class SecurityConfig {
                                 "/skyware/api/student/resend-otp"
                         ).permitAll()
                         .requestMatchers(
+                                "/skyware/api/teacher/company",
+                                "/skyware/api/teacher/company/list",
+                                "/skyware/api/teacher/company/all",
+                                "/skyware/api/teacher/company/teacher/**",
+                                "/skyware/api/teacher-company",
+                                "/skyware/api/teacher-company/list",
+                                "/skyware/api/teacher-company/all",
+                                "/skyware/api/teacher-company/teacher/**"
+                        ).hasAnyRole("SUPERADMIN", "ADMIN")
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/skyware/api/teacher/company/teachers",
+                                "/skyware/api/teacher/company/my-teachers",
+                                "/skyware/api/teacher/company/company/*",
+                                "/skyware/api/teacher/company/*",
+                                "/skyware/api/teacher-company/teachers",
+                                "/skyware/api/teacher-company/my-teachers",
+                                "/skyware/api/teacher-company/company/*",
+                                "/skyware/api/teacher-company/*"
+                        ).hasAnyRole("SUPERADMIN", "ADMIN", "COMPANY")
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/skyware/api/organaisation/sidebar",
+                                "/skyware/api/organaisation/sidebar/list",
+                                "/skyware/api/organaisation/sidebar/all",
+                                "/skyware/api/company/sidebar",
+                                "/skyware/api/company/sidebar/list",
+                                "/skyware/api/company/sidebar/all",
+                                "/skyware/api/sidebar-org",
+                                "/skyware/api/sidebar-org/list",
+                                "/skyware/api/sidebar-org/all"
+                        ).hasAnyRole("COMPANY", "SUPERADMIN", "ADMIN")
+                        .requestMatchers(
+                                "/skyware/api/organaisation/sidebar/add",
+                                "/skyware/api/company/sidebar/add",
+                                "/skyware/api/sidebar-org/add"
+                        ).hasAnyRole("SUPERADMIN", "ADMIN")
+                        .requestMatchers(
                                 "/skyware/api/company/list",
                                 "/skyware/api/company/all",
                                 "/skyware/api/company",
