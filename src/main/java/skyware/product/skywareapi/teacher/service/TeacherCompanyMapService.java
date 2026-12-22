@@ -113,36 +113,56 @@ public class TeacherCompanyMapService {
     }
 
     /**
-     * Get all active mapped teachers (with full details from teachers table) for a company.
+     * Get mapped teachers (with full details from teachers table) for a company,
+     * optionally filtered by teacher status (1 = active, 0 = inactive, null = all).
      */
     public List<TeacherResponseDto> getTeachersByCompanyId(Long companyId) {
+        return getTeachersByCompanyId(companyId, null);
+    }
+
+    public List<TeacherResponseDto> getTeachersByCompanyId(Long companyId, Integer teacherStatus) {
+        verifyCompanyExists(companyId);
+        return teacherCompanyMapRepository.findMappedTeachersByCompanyIdAndTeacherStatus(companyId, teacherStatus)
+                .stream()
+                .map(TeacherService::toDto)
+                .toList();
+    }
+
+    /**
+     * Get the count of mapped teachers under a company,
+     * optionally filtered by teacher status (1 = active, 0 = inactive, null = total).
+     */
+    public long getTeacherCountByCompanyId(Long companyId) {
+        return getTeacherCountByCompanyId(companyId, null);
+    }
+
+    public long getTeacherCountByCompanyId(Long companyId, Integer teacherStatus) {
+        verifyCompanyExists(companyId);
+        return teacherCompanyMapRepository.countMappedTeachersByCompanyIdAndTeacherStatus(companyId, teacherStatus);
+    }
+
+    /**
+     * Get total, active (status = 1), and inactive (status = 0) teacher counts under a company.
+     */
+    public Map<String, Long> getTeacherStatusCountsByCompanyId(Long companyId) {
+        verifyCompanyExists(companyId);
+        long activeTeachers = teacherCompanyMapRepository.countMappedTeachersByCompanyIdAndTeacherStatus(companyId, 1);
+        long inactiveTeachers = teacherCompanyMapRepository.countMappedTeachersByCompanyIdAndTeacherStatus(companyId, 0);
+        long totalTeachers = teacherCompanyMapRepository.countMappedTeachersByCompanyIdAndTeacherStatus(companyId, null);
+        return Map.of(
+                "companyId", companyId,
+                "totalTeachers", totalTeachers,
+                "activeTeachers", activeTeachers,
+                "inactiveTeachers", inactiveTeachers
+        );
+    }
+
+    private void verifyCompanyExists(Long companyId) {
         if (companyId == null) {
             throw new ValidationError("Company ID is required");
         }
         companyRepository.findById(companyId)
                 .orElseThrow(() -> new ValidationError("Company not found with id: " + companyId));
-
-        List<TeacherCompanyMapEntity> activeMappings = teacherCompanyMapRepository.findByCompanyIdAndStatus(companyId, 1);
-        if (activeMappings.isEmpty()) {
-            return List.of();
-        }
-
-        List<Long> teacherIds = activeMappings.stream()
-                .map(TeacherCompanyMapEntity::getTeacherId)
-                .distinct()
-                .toList();
-
-        Map<Long, TeacherEntity> teachersById = teacherRepository.findAllById(teacherIds).stream()
-                .collect(Collectors.toMap(TeacherEntity::getId, Function.identity()));
-
-        List<TeacherResponseDto> teachers = new ArrayList<>();
-        for (Long teacherId : teacherIds) {
-            TeacherEntity teacher = teachersById.get(teacherId);
-            if (teacher != null) {
-                teachers.add(TeacherService.toDto(teacher));
-            }
-        }
-        return teachers;
     }
 
     /**

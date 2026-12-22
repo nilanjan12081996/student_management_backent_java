@@ -71,16 +71,75 @@ public class TeacherCompanyMapController {
     }
 
     /**
-     * Get all teachers mapped to the currently logged-in company (from JWT token).
+     * Get total, active, and inactive counts of teachers mapped to the currently logged-in company (from JWT token).
+     * Optionally filter by ?status=1 (active) or ?status=0 (inactive).
      */
-    @GetMapping({"/teachers", "/my-teachers"})
+    @GetMapping({"/count", "/total", "/teachers/count", "/teachers/total", "/my-teachers/count"})
     @PreAuthorize("hasRole('COMPANY')")
-    public ResponseEntity<?> getLoggedInCompanyTeachers(Authentication authentication) {
+    public ResponseEntity<?> getLoggedInCompanyTeacherCount(
+            @RequestParam(value = "status", required = false) Integer status,
+            Authentication authentication) {
         Long tokenCompanyId = extractAuthenticatedCompanyId(authentication);
         if (tokenCompanyId == null) {
             return buildUnauthorizedCompanyResponse();
         }
-        return buildCompanyTeachersResponse(tokenCompanyId);
+        return buildCompanyTeacherCountResponse(tokenCompanyId, status);
+    }
+
+    @GetMapping({"/active/count", "/teachers/active/count"})
+    @PreAuthorize("hasRole('COMPANY')")
+    public ResponseEntity<?> getLoggedInCompanyActiveTeacherCount(Authentication authentication) {
+        Long tokenCompanyId = extractAuthenticatedCompanyId(authentication);
+        if (tokenCompanyId == null) {
+            return buildUnauthorizedCompanyResponse();
+        }
+        return buildCompanyTeacherCountResponse(tokenCompanyId, 1);
+    }
+
+    @GetMapping({"/inactive/count", "/teachers/inactive/count"})
+    @PreAuthorize("hasRole('COMPANY')")
+    public ResponseEntity<?> getLoggedInCompanyInactiveTeacherCount(Authentication authentication) {
+        Long tokenCompanyId = extractAuthenticatedCompanyId(authentication);
+        if (tokenCompanyId == null) {
+            return buildUnauthorizedCompanyResponse();
+        }
+        return buildCompanyTeacherCountResponse(tokenCompanyId, 0);
+    }
+
+    /**
+     * Get teachers mapped to the currently logged-in company (from JWT token).
+     * Optionally filter by ?status=1 (active) or ?status=0 (inactive).
+     */
+    @GetMapping({"/teachers", "/my-teachers"})
+    @PreAuthorize("hasRole('COMPANY')")
+    public ResponseEntity<?> getLoggedInCompanyTeachers(
+            @RequestParam(value = "status", required = false) Integer status,
+            Authentication authentication) {
+        Long tokenCompanyId = extractAuthenticatedCompanyId(authentication);
+        if (tokenCompanyId == null) {
+            return buildUnauthorizedCompanyResponse();
+        }
+        return buildCompanyTeachersResponse(tokenCompanyId, status);
+    }
+
+    @GetMapping({"/active", "/active-list", "/teachers/active", "/teachers/active-list"})
+    @PreAuthorize("hasRole('COMPANY')")
+    public ResponseEntity<?> getLoggedInCompanyActiveTeachers(Authentication authentication) {
+        Long tokenCompanyId = extractAuthenticatedCompanyId(authentication);
+        if (tokenCompanyId == null) {
+            return buildUnauthorizedCompanyResponse();
+        }
+        return buildCompanyTeachersResponse(tokenCompanyId, 1);
+    }
+
+    @GetMapping({"/inactive", "/inactive-list", "/teachers/inactive", "/teachers/inactive-list"})
+    @PreAuthorize("hasRole('COMPANY')")
+    public ResponseEntity<?> getLoggedInCompanyInactiveTeachers(Authentication authentication) {
+        Long tokenCompanyId = extractAuthenticatedCompanyId(authentication);
+        if (tokenCompanyId == null) {
+            return buildUnauthorizedCompanyResponse();
+        }
+        return buildCompanyTeachersResponse(tokenCompanyId, 0);
     }
 
     /**
@@ -91,6 +150,7 @@ public class TeacherCompanyMapController {
     @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN', 'COMPANY')")
     public ResponseEntity<?> getTeachersByCompanyId(
             @PathVariable("companyId") Long companyId,
+            @RequestParam(value = "status", required = false) Integer status,
             Authentication authentication) {
         if (isCompanyRole(authentication)) {
             Long tokenCompanyId = extractAuthenticatedCompanyId(authentication);
@@ -100,9 +160,9 @@ public class TeacherCompanyMapController {
             if (!tokenCompanyId.equals(companyId)) {
                 return buildForbiddenCompanyMismatchResponse();
             }
-            return buildCompanyTeachersResponse(tokenCompanyId);
+            return buildCompanyTeachersResponse(tokenCompanyId, status);
         }
-        return buildCompanyTeachersResponse(companyId);
+        return buildCompanyTeachersResponse(companyId, status);
     }
 
     /**
@@ -123,6 +183,7 @@ public class TeacherCompanyMapController {
     @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN', 'COMPANY')")
     public ResponseEntity<?> getById(
             @PathVariable("id") Long id,
+            @RequestParam(value = "status", required = false) Integer status,
             Authentication authentication) {
         if (isCompanyRole(authentication)) {
             Long tokenCompanyId = extractAuthenticatedCompanyId(authentication);
@@ -132,7 +193,7 @@ public class TeacherCompanyMapController {
             if (!tokenCompanyId.equals(id)) {
                 return buildForbiddenCompanyMismatchResponse();
             }
-            return buildCompanyTeachersResponse(tokenCompanyId);
+            return buildCompanyTeachersResponse(tokenCompanyId, status);
         }
         return buildTeacherMappingResponse(id);
     }
@@ -160,14 +221,73 @@ public class TeacherCompanyMapController {
         }
     }
 
-    private ResponseEntity<?> buildCompanyTeachersResponse(Long companyId) {
+    private ResponseEntity<?> buildCompanyTeacherCountResponse(Long companyId, Integer status) {
         Map<String, Object> response = new HashMap<>();
+        if (status != null && status != 0 && status != 1) {
+            response.put("statusCode", 422);
+            response.put("status", false);
+            response.put("message", "Invalid status value. Allowed values: 1 (active) or 0 (inactive)");
+            return ResponseEntity.status(422).body(response);
+        }
         try {
-            List<TeacherResponseDto> teachers = teacherCompanyMapService.getTeachersByCompanyId(companyId);
+            if (status == null) {
+                Map<String, Long> counts = teacherCompanyMapService.getTeacherStatusCountsByCompanyId(companyId);
+                response.put("statusCode", 200);
+                response.put("status", true);
+                response.put("message", "Teacher counts fetched successfully for company");
+                response.put("companyId", companyId);
+                response.put("totalTeachers", counts.get("totalTeachers"));
+                response.put("activeTeachers", counts.get("activeTeachers"));
+                response.put("inactiveTeachers", counts.get("inactiveTeachers"));
+                response.put("data", counts);
+                return ResponseEntity.ok(response);
+            }
+
+            long count = teacherCompanyMapService.getTeacherCountByCompanyId(companyId, status);
+            String label = (status == 1) ? "Active" : "Inactive";
             response.put("statusCode", 200);
             response.put("status", true);
-            response.put("message", "Company teachers fetched successfully");
+            response.put("message", label + " teachers count (status = " + status + ") fetched successfully for company");
             response.put("companyId", companyId);
+            response.put("teacherStatus", status);
+            response.put("totalTeachers", count);
+            response.put("data", Map.of("companyId", companyId, "status", status, "totalTeachers", count));
+            return ResponseEntity.ok(response);
+        } catch (ValidationError e) {
+            response.put("statusCode", 422);
+            response.put("status", false);
+            response.put("message", e.getMessage());
+            return ResponseEntity.status(422).body(response);
+        } catch (Exception e) {
+            response.put("statusCode", 400);
+            response.put("status", false);
+            response.put("message", e.getMessage() != null ? e.getMessage() : "An unexpected error occurred");
+            return ResponseEntity.status(400).body(response);
+        }
+    }
+
+    private ResponseEntity<?> buildCompanyTeachersResponse(Long companyId, Integer status) {
+        Map<String, Object> response = new HashMap<>();
+        if (status != null && status != 0 && status != 1) {
+            response.put("statusCode", 422);
+            response.put("status", false);
+            response.put("message", "Invalid status value. Allowed values: 1 (active) or 0 (inactive)");
+            return ResponseEntity.status(422).body(response);
+        }
+        try {
+            List<TeacherResponseDto> teachers = teacherCompanyMapService.getTeachersByCompanyId(companyId, status);
+            String message = (status == null)
+                    ? "Company teachers fetched successfully"
+                    : (status == 1
+                        ? "Active company teachers (status = 1) fetched successfully"
+                        : "Inactive company teachers (status = 0) fetched successfully");
+            response.put("statusCode", 200);
+            response.put("status", true);
+            response.put("message", message);
+            response.put("companyId", companyId);
+            if (status != null) {
+                response.put("teacherStatus", status);
+            }
             response.put("totalTeachers", teachers.size());
             response.put("data", teachers);
             return ResponseEntity.ok(response);

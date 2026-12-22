@@ -64,15 +64,13 @@ class CompanyTeachersLookupTest {
     @Test
     void companyTokenFetchesMappedTeachersFromTeachersTable() throws Exception {
         CompanyEntity company = CompanyEntity.builder().id(3L).name("Org 3").email("company@yopmail.com").phone("9876543210").build();
-        TeacherCompanyMapEntity map1 = TeacherCompanyMapEntity.builder().id(10L).teacherId(1L).companyId(3L).status(1).build();
-        TeacherCompanyMapEntity map2 = TeacherCompanyMapEntity.builder().id(11L).teacherId(2L).companyId(3L).status(1).build();
-
         TeacherEntity t1 = TeacherEntity.builder().id(1L).name("Jane Doe").email("jane@yopmail.com").phone("9000000001").status(1).verifyotp(1).build();
-        TeacherEntity t2 = TeacherEntity.builder().id(2L).name("John Smith").email("john@yopmail.com").phone("9000000002").status(1).verifyotp(1).build();
+        TeacherEntity t2 = TeacherEntity.builder().id(2L).name("John Smith").email("john@yopmail.com").phone("9000000002").status(0).verifyotp(1).build();
 
         when(companyRepository.findById(3L)).thenReturn(Optional.of(company));
-        when(teacherCompanyMapRepository.findByCompanyIdAndStatus(3L, 1)).thenReturn(List.of(map1, map2));
-        when(teacherRepository.findAllById(List.of(1L, 2L))).thenReturn(List.of(t1, t2));
+        when(teacherCompanyMapRepository.findMappedTeachersByCompanyIdAndTeacherStatus(3L, null)).thenReturn(List.of(t1, t2));
+        when(teacherCompanyMapRepository.findMappedTeachersByCompanyIdAndTeacherStatus(3L, 1)).thenReturn(List.of(t1));
+        when(teacherCompanyMapRepository.findMappedTeachersByCompanyIdAndTeacherStatus(3L, 0)).thenReturn(List.of(t2));
 
         List<TeacherResponseDto> dtoList = service.getTeachersByCompanyId(3L);
         assertEquals(2, dtoList.size());
@@ -85,14 +83,32 @@ class CompanyTeachersLookupTest {
                 .andExpect(jsonPath("$.companyId").value(3))
                 .andExpect(jsonPath("$.totalTeachers").value(2))
                 .andExpect(jsonPath("$.data[0].id").value(1))
-                .andExpect(jsonPath("$.data[0].name").value("Jane Doe"))
-                .andExpect(jsonPath("$.data[1].id").value(2))
-                .andExpect(jsonPath("$.data[1].email").value("john@yopmail.com"));
+                .andExpect(jsonPath("$.data[1].id").value(2));
 
-        mockMvc.perform(get("/skyware/api/teacher/company/teachers").principal(companyAuth(3L)))
+        mockMvc.perform(get("/skyware/api/teacher/company/teachers/active").principal(companyAuth(3L)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.companyId").value(3))
-                .andExpect(jsonPath("$.totalTeachers").value(2));
+                .andExpect(jsonPath("$.teacherStatus").value(1))
+                .andExpect(jsonPath("$.totalTeachers").value(1))
+                .andExpect(jsonPath("$.data[0].id").value(1))
+                .andExpect(jsonPath("$.data[0].name").value("Jane Doe"));
+
+        mockMvc.perform(get("/skyware/api/teacher/company/teachers/inactive").principal(companyAuth(3L)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.companyId").value(3))
+                .andExpect(jsonPath("$.teacherStatus").value(0))
+                .andExpect(jsonPath("$.totalTeachers").value(1))
+                .andExpect(jsonPath("$.data[0].id").value(2))
+                .andExpect(jsonPath("$.data[0].name").value("John Smith"));
+
+        mockMvc.perform(get("/skyware/api/teacher/company/teachers?status=1").principal(companyAuth(3L)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalTeachers").value(1))
+                .andExpect(jsonPath("$.data[0].id").value(1));
+
+        mockMvc.perform(get("/skyware/api/teacher/company/teachers?status=99").principal(companyAuth(3L)))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.status").value(false));
     }
 
     @Test
@@ -100,6 +116,45 @@ class CompanyTeachersLookupTest {
         mockMvc.perform(get("/skyware/api/teacher/company/5").principal(companyAuth(3L)))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.status").value(false));
+    }
+
+    @Test
+    void companyTokenGetsTotalActiveAndInactiveTeacherCounts() throws Exception {
+        CompanyEntity company = CompanyEntity.builder().id(3L).name("Org 3").email("company@yopmail.com").phone("9876543210").build();
+        when(companyRepository.findById(3L)).thenReturn(Optional.of(company));
+        when(teacherCompanyMapRepository.countMappedTeachersByCompanyIdAndTeacherStatus(3L, null)).thenReturn(5L);
+        when(teacherCompanyMapRepository.countMappedTeachersByCompanyIdAndTeacherStatus(3L, 1)).thenReturn(3L);
+        when(teacherCompanyMapRepository.countMappedTeachersByCompanyIdAndTeacherStatus(3L, 0)).thenReturn(2L);
+
+        assertEquals(5L, service.getTeacherCountByCompanyId(3L));
+
+        mockMvc.perform(get("/skyware/api/teacher/company/count").principal(companyAuth(3L)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value(true))
+                .andExpect(jsonPath("$.companyId").value(3))
+                .andExpect(jsonPath("$.totalTeachers").value(5))
+                .andExpect(jsonPath("$.activeTeachers").value(3))
+                .andExpect(jsonPath("$.inactiveTeachers").value(2))
+                .andExpect(jsonPath("$.data.totalTeachers").value(5))
+                .andExpect(jsonPath("$.data.activeTeachers").value(3))
+                .andExpect(jsonPath("$.data.inactiveTeachers").value(2));
+
+        mockMvc.perform(get("/skyware/api/teacher/company/teachers/active/count").principal(companyAuth(3L)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.teacherStatus").value(1))
+                .andExpect(jsonPath("$.totalTeachers").value(3));
+
+        mockMvc.perform(get("/skyware/api/teacher/company/teachers/inactive/count").principal(companyAuth(3L)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.teacherStatus").value(0))
+                .andExpect(jsonPath("$.totalTeachers").value(2));
+
+        mockMvc.perform(get("/skyware/api/teacher/company/count?status=0").principal(companyAuth(3L)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalTeachers").value(2));
+
+        mockMvc.perform(get("/skyware/api/teacher/company/count"))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
